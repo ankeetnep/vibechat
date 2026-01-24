@@ -43,15 +43,15 @@ const Page = () => {
                 body: JSON.stringify({
                     gmail: data.gmail,
                     password: data.password,
-                    currentStep: 4
                 }),
                 credentials: "include"
             })
+            const dataBackend = await res.json()
             if (res.ok) {
                 toast.success("Account verified")
                 router.push("/newacc/1/createProfile")
             }else{
-                toast.error("Error from backend")
+                toast.error(dataBackend.message)
             }
         } catch (error) {
             alert(`Happening error,${error}`)

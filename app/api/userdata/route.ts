@@ -13,7 +13,6 @@ const connectMongo = async () => {
     if (mongoose.connection.readyState === 1) return
     await mongoose.connect(MongoApi)
 }
-
 export async function POST(req: NextRequest) {
     await connectMongo()
     try {
@@ -37,7 +36,10 @@ export async function POST(req: NextRequest) {
                 { new: true }
         )
             if (!user) {
-                return NextResponse.json({ message: "User not found" }, { status: 401 })
+                // it says if there is user ID but cannot find user I need to delete the cookies
+                const res = NextResponse.json({currentStep:1})
+                res.cookies.delete("cookie")
+                return res
             }
         } else {
             user = await User.create({
@@ -52,16 +54,13 @@ export async function POST(req: NextRequest) {
         const res = NextResponse.json({ message: "Step completed", currentStep: user.currentStep })
 
         if (token) {
-            res.cookies.set("token", token, {
+            res.cookies.set("cookie", token, {
                 httpOnly: true,
                 secure: false,
-                sameSite: "none",
+                sameSite: "lax",
                 path: "/",
                 maxAge: 60 * 60 * 24 * 7,
             })
-
-        }else{
-            return NextResponse.json({message:"not having token"})
         }
         return res
     } catch (error: any) {
@@ -72,17 +71,20 @@ export async function GET(req: NextRequest) {
     await connectMongo()
     try {
         const userId = getUserIdFromRequest(req)
+        console.log("This is userId",req.cookies.get("cookie")?.value)
+        console.log(userId)
 
         //No token → start from step 1
         if (!userId) {
             return NextResponse.json({ currentStep: 1 })
         }
-
         const user = await User.findById(userId)
 
         // Invalid token / user deleted
         if (!user) {
-            return NextResponse.json({ currentStep: 1 })
+        const res = NextResponse.json({currentStep:1})
+        res.cookies.delete("cookie")
+        return res
         }
         // Valid token + user
         return NextResponse.json({
